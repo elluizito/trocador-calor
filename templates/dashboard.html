@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trocador de Calor — Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+        }
+
+        header {
+            background: #1e293b;
+            padding: 1.2rem 2rem;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        header .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+
+        header .logo-area img {
+            height: 40px;
+            width: auto;
+            object-fit: contain;
+        }
+
+        header h1 { font-size: 1.3rem; color: #38bdf8; }
+
+        #status {
+            font-size: 0.85rem;
+            padding: 0.3rem 0.8rem;
+            border-radius: 999px;
+            background: #334155;
+        }
+        #status.online  { background: #166534; color: #86efac; }
+        #status.offline { background: #7f1d1d; color: #fca5a5; }
+
+        .container { padding: 1.5rem 2rem; }
+
+        /* Cards de valores atuais */
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 1.2rem;
+            text-align: center;
+        }
+
+        .card .label {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.5rem;
+        }
+
+        .card .value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #38bdf8;
+        }
+
+        .card .unit {
+            font-size: 0.8rem;
+            color: #64748b;
+            margin-top: 0.2rem;
+        }
+
+        .card.destaque .value { color: #f59e0b; }
+        .card.verde    .value { color: #34d399; }
+
+        /* Gráficos */
+        .charts {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .chart-box {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 1.2rem;
+        }
+
+        .chart-box h2 {
+            font-size: 0.9rem;
+            color: #94a3b8;
+            margin-bottom: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        #ultima-atualizacao {
+            text-align: center;
+            font-size: 0.8rem;
+            color: #475569;
+            margin-top: 1.5rem;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo-area">
+        <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo" onerror="this.style.display='none'">
+        <h1>🌡 Trocador de Calor — Monitor</h1>
+    </div>
+    <span id="status">Aguardando...</span>
+</header>
+
+<div class="container">
+
+    <!-- Cards -->
+    <div class="cards">
+        <div class="card">
+            <div class="label">T Quente Entrada</div>
+            <div class="value" id="T_qi">--</div>
+            <div class="unit">°C</div>
+        </div>
+        <div class="card">
+            <div class="label">T Quente Saída</div>
+            <div class="value" id="T_qo">--</div>
+            <div class="unit">°C</div>
+        </div>
+        <div class="card">
+            <div class="label">T Frio Entrada</div>
+            <div class="value" id="T_fi">--</div>
+            <div class="unit">°C</div>
+        </div>
+        <div class="card">
+            <div class="label">T Frio Saída</div>
+            <div class="value" id="T_fo">--</div>
+            <div class="unit">°C</div>
+        </div>
+        <div class="card">
+            <div class="label">Vazão 1</div>
+            <div class="value" id="v1">--</div>
+            <div class="unit">L/min</div>
+        </div>
+        <div class="card">
+            <div class="label">Vazão 2</div>
+            <div class="value" id="v2">--</div>
+            <div class="unit">L/min</div>
+        </div>
+        <div class="card destaque">
+            <div class="label">Potência</div>
+            <div class="value" id="pot">--</div>
+            <div class="unit">W</div>
+        </div>
+        <div class="card verde">
+            <div class="label">Eficiência</div>
+            <div class="value" id="efi">--</div>
+            <div class="unit">%</div>
+        </div>
+        <div class="card">
+            <div class="label">LMTD</div>
+            <div class="value" id="lmtd">--</div>
+            <div class="unit">°C</div>
+        </div>
+    </div>
+
+    <!-- Gráficos -->
+    <div class="charts">
+        <div class="chart-box">
+            <h2>Temperaturas (°C)</h2>
+            <canvas id="chartTemp"></canvas>
+        </div>
+        <div class="chart-box">
+            <h2>Vazão (L/min)</h2>
+            <canvas id="chartVazao"></canvas>
+        </div>
+        <div class="chart-box">
+            <h2>Potência Transferida (W)</h2>
+            <canvas id="chartPot"></canvas>
+        </div>
+        <div class="chart-box">
+            <h2>Eficiência (%)</h2>
+            <canvas id="chartEfi"></canvas>
+        </div>
+    </div>
+
+    <p id="ultima-atualizacao">Última atualização: --</p>
+</div>
+
+<script>
+    const INTERVALO = 5000;  // atualiza a cada 5s
+
+    // ── Configuração dos gráficos ────────────────────────────────
+    const chartConfig = (label, datasets, yLabel) => ({
+        type: "line",
+        data: { labels: [], datasets },
+        options: {
+            animation: false,
+            responsive: true,
+            plugins: { legend: { labels: { color: "#94a3b8", boxWidth: 12 } } },
+            scales: {
+                x: { ticks: { color: "#475569", maxTicksLimit: 8 }, grid: { color: "#1e293b" } },
+                y: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" },
+                     title: { display: true, text: yLabel, color: "#64748b" } }
+            }
+        }
+    });
+
+    const mkDataset = (label, color) => ({
+        label, borderColor: color, backgroundColor: color + "22",
+        data: [], tension: 0.3, pointRadius: 2, fill: false
+    });
+
+    const chartTemp  = new Chart(document.getElementById("chartTemp"),
+        chartConfig("Temp", [
+            mkDataset("T Quente In",  "#f87171"),
+            mkDataset("T Quente Out", "#fb923c"),
+            mkDataset("T Frio In",    "#38bdf8"),
+            mkDataset("T Frio Out",   "#34d399"),
+        ], "°C"));
+
+    const chartVazao = new Chart(document.getElementById("chartVazao"),
+        chartConfig("Vazão", [
+            mkDataset("Vazão 1", "#a78bfa"),
+            mkDataset("Vazão 2", "#f472b6"),
+        ], "L/min"));
+
+    const chartPot = new Chart(document.getElementById("chartPot"),
+        chartConfig("Potência", [
+            mkDataset("Potência (W)", "#f59e0b"),
+        ], "W"));
+
+    const chartEfi = new Chart(document.getElementById("chartEfi"),
+        chartConfig("Eficiência", [
+            mkDataset("Eficiência (%)", "#34d399"),
+        ], "%"));
+
+    const MAX_PONTOS = 30;
+
+    function addPonto(chart, label, valores) {
+        chart.data.labels.push(label);
+        valores.forEach((v, i) => chart.data.datasets[i].data.push(v));
+        if (chart.data.labels.length > MAX_PONTOS) {
+            chart.data.labels.shift();
+            chart.data.datasets.forEach(d => d.shift());
+        }
+        chart.update();
+    }
+
+    // ── Busca dados da API ───────────────────────────────────────
+    async function atualizar() {
+        try {
+            const res  = await fetch("/api/leituras?limite=30");
+            const data = await res.json();
+
+            if (!data.length) return;
+
+            // Atualiza cards com a leitura mais recente
+            const u = data[0];
+            document.getElementById("T_qi").textContent  = u.T_qente_in.toFixed(1);
+            document.getElementById("T_qo").textContent  = u.T_qente_out.toFixed(1);
+            document.getElementById("T_fi").textContent  = u.T_frio_in.toFixed(1);
+            document.getElementById("T_fo").textContent  = u.T_frio_out.toFixed(1);
+            document.getElementById("v1").textContent    = u.vazao1_Lmin.toFixed(2);
+            document.getElementById("v2").textContent    = u.vazao2_Lmin.toFixed(2);
+            document.getElementById("pot").textContent   = u.potencia_W.toFixed(0);
+            document.getElementById("efi").textContent   = u.eficiencia.toFixed(1);
+            document.getElementById("lmtd").textContent  = u.lmtd.toFixed(2);
+
+            // Reconstrói gráficos com histórico
+            const reversed = [...data].reverse();
+            const labels   = reversed.map(r => r.timestamp.slice(11, 19));  // HH:MM:SS
+
+            [chartTemp, chartVazao, chartPot, chartEfi].forEach(c => {
+                c.data.labels = labels;
+                c.data.datasets.forEach(d => d.data = []);
+            });
+
+            reversed.forEach(r => {
+                chartTemp.data.datasets[0].data.push(r.T_qente_in);
+                chartTemp.data.datasets[1].data.push(r.T_qente_out);
+                chartTemp.data.datasets[2].data.push(r.T_frio_in);
+                chartTemp.data.datasets[3].data.push(r.T_frio_out);
+                chartVazao.data.datasets[0].data.push(r.vazao1_Lmin);
+                chartVazao.data.datasets[1].data.push(r.vazao2_Lmin);
+                chartPot.data.datasets[0].data.push(r.potencia_W);
+                chartEfi.data.datasets[0].data.push(r.eficiencia);
+            });
+
+            [chartTemp, chartVazao, chartPot, chartEfi].forEach(c => c.update());
+
+            // Status online
+            const el = document.getElementById("status");
+            el.textContent = "Online";
+            el.className = "online";
+
+            document.getElementById("ultima-atualizacao").textContent =
+                "Última atualização: " + new Date().toLocaleTimeString("pt-BR");
+
+        } catch (e) {
+            const el = document.getElementById("status");
+            el.textContent = "Offline";
+            el.className = "offline";
+        }
+    }
+
+    atualizar();
+    setInterval(atualizar, INTERVALO);
+</script>
+
+</body>
+</html>

@@ -1,0 +1,16 @@
+# Banco de dados
+*.db
+*.sqlite
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.env
+venv/
+.venv/
+env/
+
+# Sistema
+.DS_Store
+Thumbs.db
